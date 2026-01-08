@@ -1,0 +1,14 @@
+Convert this Logi report to .rdl format. Focus on DataSources, DataSets (with exact SQL), and ReportParameters only.
+
+## EXTRACTION DATA:
+{extraction_json}
+
+## REQUIREMENTS:
+1. Create one DataSource per unique connection_id
+2. Create one DataSet per query - copy SQL EXACTLY as provided
+3. Create one ReportParameter per parameter
+4. Leave Body/ReportItems empty (visuals will be added manually later)
+5. Each DataSource needs a valid GUID in rd:DataSourceID
+
+## OUTPUT:
+Return only the .rdl XML. No explanations.

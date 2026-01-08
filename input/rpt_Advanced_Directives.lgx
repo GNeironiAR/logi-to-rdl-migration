@@ -1,0 +1,242 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Report
+	Caption="@Local.ReportName~"
+	ID="rpt_Advanced_Directives"
+	>
+	<IncludeSharedElement
+		DefinitionFile="_Shared_Objects.shr_Defaults"
+		SharedElementID="shr_defaults"
+	/>
+	<DefaultRequestParams
+		dateEndDate="@Date.LastQuarterEnd~"
+		dateStartDate="@Date.LastQuarterStart~"
+	/>
+	<LocalData
+		ID="locReportInformation"
+		>
+		<DataLayer
+			ID="staticReportInformation"
+			Type="Static"
+			>
+			<StaticDataRow
+				GoButtonTarget="cnvAdvancedDirectives,divAdvancedDirectives"
+				ReportDescription="Number of people enrolled each quarter who have completed an Advanced Directive and/or who have a health care surrogate."
+				ReportName="Advanced Directives"
+			/>
+		</DataLayer>
+	</LocalData>
+	<ReportHeader>
+		<IncludeSharedElement
+			DefinitionFile="_Shared_Objects.shr_Report_Headers_and_Footers"
+			SharedElementID="shrReportNameAndDescription"
+		/>
+		<IncludeSharedElement
+			DefinitionFile="_Shared_Objects.shr_Report_Headers_and_Footers"
+			SharedElementID="shrDateSelectors"
+		/>
+		<Remark>
+			<Spaces
+				Size="5"
+			/>
+		</Remark>
+		<IncludeSharedElement
+			DefinitionFile="_Shared_Objects.shr_Report_Headers_and_Footers"
+			SharedElementID="shrExportButton"
+		/>
+	</ReportHeader>
+	<Body>
+		<Division
+			HtmlDiv="True"
+			ID="divChart"
+			>
+			<ChartCanvas
+				ChartOrientation="Default"
+				ID="cnvAdvancedDirectives"
+				>
+				<Series
+					BarStacking="StackedPercentage"
+					ChartXDataColumn="Question"
+					ChartYDataColumn="rdAggrAnswerCount"
+					Type="Bar"
+					>
+					<Quicktip>
+						<QuicktipRow
+							Caption="Answer: "
+							Value="@Chart.rdCrosstabColumn~"
+						/>
+						<QuicktipRow
+							Caption="Count: "
+							Value="@Chart.rdCrosstabValue~"
+						/>
+					</Quicktip>
+				</Series>
+				<RelevanceFilter
+					IrrelevanceLabel="Other"
+					RelevanceType="NumberOfRows"
+					RelevanceValue="8"
+				/>
+				<ChartXAxis/>
+				<ChartYAxis
+					AxisCaption="Percentage"
+				/>
+				<DataLayer
+					ConnectionID="connCoordinate"
+					ID="dlBar"
+					Source="SELECT 
+	ad.DisplayName AS Question, 
+	CASE WHEN ard.Value IN (&apos;&apos;,&apos;N/A&apos;) THEN &apos;[NO ANSWER]&apos; ELSE ard.Value END AS Answer, 
+	COUNT(1) AS AnswerCount
+FROM dbo.AssessmentDefinitions ad
+	LEFT JOIN dbo.AssessmentResponseData ard ON ad.ID = ard.DefinitionID
+	LEFT JOIN dbo.AssessmentResponses ar ON ard.AssessmentResponseID = ar.ID
+WHERE (
+		ad.[Key] LIKE &apos;S80_Q3_R%&apos; OR ad.[Key] LIKE &apos;S80_Q5_R%&apos;
+	) 
+	AND ar.AssessmentCompletedDate BETWEEN &apos;@Request.dateStartDate~ 00:00:00&apos; AND &apos;@Request.dateEndDate~ 23:59:59&apos;
+GROUP BY 
+	ad.DisplayName,
+	CASE WHEN ard.Value IN (&apos;&apos;,&apos;N/A&apos;) THEN &apos;[NO ANSWER]&apos; ELSE ard.Value END
+ORDER BY Question, Answer"
+					Type="SQL"
+					>
+					<CrosstabFilter
+						CrosstabColumn="Answer"
+						CrosstabLabelColumn="Question"
+						CrosstabValueColumn="AnswerCount"
+						CrosstabValueFunction="SUM"
+					/>
+				</DataLayer>
+				<ChartCanvasLegend
+					LegendOrientation="Vertical"
+				/>
+			</ChartCanvas>
+		</Division>
+		<Division
+			HtmlDiv="True"
+			ID="divTable"
+			>
+			<Division
+				ID="divAdvancedDirectives"
+				>
+				<DataTable
+					AccessibleHeaders="True"
+					AccessibleSummary="AnalysisGrid DataTable"
+					AjaxPaging="True"
+					Class="tableCenter"
+					ID="dtAdvancedDirectives"
+					KeepScrollPosition="True"
+					RememberSort="True"
+					ResizableColumns="True"
+					SortArrows="True"
+					TableBorder="0"
+					>
+					<DataLayer
+						ConnectionID="connCoordinate"
+						ID="dlAdvancedDirectives"
+						Source="SELECT 
+	S0.AssessmentCompletedDate, S0.MemberID, 
+	CASE WHEN ISNULL(S1.Answer,&apos;&apos;) IN (&apos;&apos;,&apos;N/A&apos;) THEN &apos;[NO ANSWER]&apos; ELSE S1.Answer END AS DirectiveAnswer,
+	CASE WHEN ISNULL(S2.Answer,&apos;&apos;) IN (&apos;&apos;,&apos;N/A&apos;) THEN &apos;[NO ANSWER]&apos; ELSE S2.Answer END AS HealthProxyAnswer
+FROM (
+	SELECT DISTINCT ar.ID, ar.AssessmentCompletedDate, ar.MemberID
+	FROM AssessmentResponses ar LEFT JOIN dbo.AssessmentResponseData ard1 ON ar.ID = ard1.AssessmentResponseID
+	WHERE ard1.DefinitionID IN (
+		SELECT ID FROM AssessmentDefinitions 
+		WHERE [Key] LIKE &apos;S80_Q3_R%&apos; OR [Key] LIKE &apos;S80_Q5_R%&apos;
+	)
+) S0
+LEFT OUTER JOIN (
+	SELECT ar.ID, ard.Value AS Answer
+	FROM AssessmentResponses ar LEFT JOIN dbo.AssessmentResponseData ard ON ar.ID = ard.AssessmentResponseID
+		AND ard.DefinitionID IN (SELECT ID FROM AssessmentDefinitions WHERE [Key] LIKE &apos;S80_Q3_R%&apos;)
+) S1 ON S1.ID = S0.ID
+LEFT OUTER JOIN (
+	SELECT ar.ID, ard.Value AS Answer
+	FROM AssessmentResponses ar LEFT JOIN dbo.AssessmentResponseData ard ON ar.ID = ard.AssessmentResponseID
+		AND ard.DefinitionID IN (SELECT ID FROM AssessmentDefinitions WHERE [Key] LIKE &apos;S80_Q5_R%&apos;)
+) S2 ON S2.ID = S0.ID
+WHERE S0.AssessmentCompletedDate  BETWEEN &apos;@Request.dateStartDate~ 00:00:00&apos; AND &apos;@Request.dateEndDate~ 23:59:59&apos;"
+						Type="SQL"
+						>
+						<SortFilter
+							DataType="Text,Date"
+							SortColumn="MemberID,AssessmentCompletedDate"
+							SortSequence="Ascending,Ascending"
+						/>
+					</DataLayer>
+					<InteractivePaging
+						CaptionType="Image"
+						Class="tableCenter"
+						HideShowPrevNextCaptions="False"
+						HideWhenOnePage="True"
+						IDnotSupportedHere="pagingTableNumbered"
+						Location="Top"
+						PageRowCount="20"
+						ShowPageNumber="Numbered"
+					/>
+					<DataTableColumn
+						Class="ThemeAlignCenter"
+						Header="Member ID"
+						ID="colMemberID"
+						>
+						<Label
+							Caption="@Data.MemberID~"
+							ID="colMemberID"
+						/>
+						<DataColumnSort
+							DataColumn="MemberID"
+							DataType="Text"
+						/>
+					</DataTableColumn>
+					<DataTableColumn
+						Class="ThemeAlignCenter"
+						Header="Completed Date"
+						ID="colCompletedDate"
+						>
+						<Label
+							Caption="@Data.AssessmentCompletedDate~"
+							Format="Short Date"
+							ID="colCompletedDate"
+						/>
+						<DataColumnSort
+							DataColumn="AssessmentCompletedDate"
+							DataType="Date"
+						/>
+					</DataTableColumn>
+					<DataTableColumn
+						Class="ThemeAlignCenter"
+						Header="Advanced Directive"
+						ID="colDirectiveAnswer"
+						>
+						<Label
+							Caption="@Data.DirectiveAnswer~"
+							ID="colDirectiveAnswer"
+						/>
+						<DataColumnSort
+							DataColumn="DirectiveAnswer"
+							DataType="Text"
+						/>
+					</DataTableColumn>
+					<DataTableColumn
+						Class="ThemeAlignCenter"
+						Header="Healthcare Proxy"
+						ID="colHealthProxyAnswer"
+						>
+						<Label
+							Caption="@Data.HealthProxyAnswer~"
+							ID="colHealthProxyAnswer"
+						/>
+						<DataColumnSort
+							DataColumn="HealthProxyAnswer"
+							DataType="Text"
+						/>
+					</DataTableColumn>
+				</DataTable>
+			</Division>
+		</Division>
+	</Body>
+	<ideTestParams
+		dateEndDate=""
+		dateStartDate=""
+	/>
+</Report>

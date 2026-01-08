@@ -1,0 +1,18 @@
+input_directory: "./input"
+output_directory: "./output"
+reports_directory: "./reports"
+
+api:
+  model: "claude-sonnet-4-20250514"
+  max_tokens: 16000
+  temperature: 0
+  rate_limit_delay_ms: 1000
+
+validation:
+  strict_sql_check: true
+  fail_on_extra_visuals: false
+  
+logging:
+  console: true
+  file: "./logs/migration.log"
+  level: "INFO"
